@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Route Garage · Rivian R2 &amp; ComEd Energy Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='none'%3E%3Crect width='36' height='36' rx='9' fill='%230b1017'/%3E%3Crect x='2' y='2' width='32' height='32' rx='8' stroke='%23f5b700' stroke-opacity='0.35' stroke-width='1.5'/%3E%3Cpath d='M18 6L28.5 18L18 30L7.5 18L18 6Z' stroke='%23f5b700' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%2334d399'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
+</head>
+<body>
+  <div class="bg-topo" aria-hidden="true"></div>
+  <div class="ambient-orb orb-primary" id="ambient-orb-1" aria-hidden="true"></div>
+  <div class="ambient-orb orb-secondary" id="ambient-orb-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="rgba(245,183,0,0.06)" stroke="currentColor" stroke-opacity="0.24" stroke-width="1.5"/>
+            <path d="M18 6.5L28 18L18 29.5L8 18L18 6.5Z" stroke="var(--accent-gold)" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="18" cy="18" r="3.2" fill="var(--accent-gold)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>ROUTE GARAGE</h1>
+            <span class="version-tag">v0.4</span>
+          </div>
+          <p class="brand-sub">Rivian R2 Telemetry &amp; ComEd Hourly Energy Studio</p>
+        </div>
+      </div>
+
+      <div class="status-cluster" role="status" aria-live="polite">
+        <button class="status-pill interactive-pill" id="pill-rivian" type="button" title="Rivian connection &amp; account status">
+          <span class="pulse-dot" id="dot-rivian"></span>
+          <span id="label-rivian">Connecting…</span>
+        </button>
+        <div class="status-pill" id="pill-plug" title="Charge port &amp; live power status">
+          <span class="plug-icon" id="icon-plug" aria-hidden="true">⚡</span>
+          <span id="label-plug">Checking…</span>
+        </div>
+        <div class="status-pill mono" id="pill-comed" title="Live ComEd Hourly Pricing">
+          <span class="pulse-dot ok" id="dot-comed"></span>
+          <span id="label-comed">ComEd --¢</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="primary-btn" id="btn-open-login" type="button" hidden>
+          <span>Connect Rivian</span>
+        </button>
+        <button class="seg-btn off" id="btn-demo-toggle" type="button" hidden title="Preview sample R2 telemetry while signed out">
+          <span class="demo-indicator"></span>
+          <span id="demo-toggle-text">Demo: OFF</span>
+        </button>
+        <button class="ghost-btn mono" id="btn-units" type="button" title="Toggle Imperial (mi, °F) / Metric (km, °C)">
+          mi · °F
+        </button>
+        <button class="ghost-btn icon-btn" id="btn-refresh" type="button" title="Sync vehicle &amp; ComEd feeds now">
+          <svg class="refresh-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" stroke-linecap="round"/>
+            <path d="M16.5 3.5v3.2h-3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Sync</span>
+        </button>
+        <button class="ghost-btn" id="btn-open-settings" type="button" title="ComEd pricing rules, alerts &amp; Rivian account">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16">
+            <path d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round"/>
+            <circle cx="7" cy="5" r="1.8" fill="var(--bg-base)"/>
+            <circle cx="13" cy="10" r="1.8" fill="var(--bg-base)"/>
+            <circle cx="8" cy="15" r="1.8" fill="var(--bg-base)"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Connect Rivian Callout (only shown when not authenticated yet) -->
+    <section class="connect-banner" id="connect-banner" hidden>
+      <div class="connect-banner-left">
+        <span class="banner-badge">RIVIAN NOT CONNECTED</span>
+        <p>
+          ComEd 5-minute market pricing is live. Connect your Rivian account locally—or run <code>./login.sh</code>—to stream live R2 battery, closures, and charging history:
+        </p>
+      </div>
+      <div class="connect-cmd-box">
+        <button class="primary-btn" id="btn-banner-login" type="button">Connect Rivian</button>
+        <button class="copy-btn" id="btn-copy-cmd" type="button" title="Copy ./login.sh terminal command">Copy CLI</button>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Bento -->
+    <main class="bento-grid">
+      <!-- HERO LEFT: Rivian R2 Vehicle Blueprint & Live Energy Stage -->
+      <section class="card vehicle-stage-card">
+        <div class="card-header vehicle-header">
+          <div>
+            <div class="eyebrow-row">
+              <span class="eyebrow">VEHICLE TELEMETRY</span>
+              <span class="freshness-pill mono" id="veh-freshness" hidden>Live</span>
+              <span class="preview-chip" id="veh-preview-chip" hidden>DEMO PREVIEW</span>
+            </div>
+            <div class="veh-title-line">
+              <h2 id="veh-name">Rivian R2</h2>
+              <span class="mono muted-tag" id="veh-vin">R2 · ------</span>
+              <span class="mono os-tag" id="veh-os-tag" hidden>OS --</span>
+            </div>
+          </div>
+
+          <div class="telemetry-chips">
+            <div class="tele-chip" title="Vehicle power state">
+              <span class="tele-label">STATE</span>
+              <span class="tele-val mono" id="veh-power">--</span>
+            </div>
+            <div class="tele-chip" title="Gear selector">
+              <span class="tele-label">GEAR</span>
+              <span class="tele-val mono accent-gold-text" id="veh-gear">P</span>
+            </div>
+            <div class="tele-chip" title="Active drive mode">
+              <span class="tele-label">MODE</span>
+              <span class="tele-val mono" id="veh-mode">--</span>
+            </div>
+            <div class="tele-chip" title="Interior cabin temperature">
+              <span class="tele-label">CABIN</span>
+              <span class="tele-val mono" id="veh-cabin">--°</span>
+            </div>
+            <div class="tele-chip" title="Total odometer">
+              <span class="tele-label">ODO</span>
+              <span class="tele-val mono" id="veh-odo">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Stage: ComEd Wallbox -> Energy Conduit -> Top-Down R2 CAD -->
+        <div class="r2-stage-wrap" id="r2-stage-wrap" data-charging="false">
+          <svg class="r2-stage-svg" id="r2-stage-svg" viewBox="0 0 760 278" fill="none" aria-label="Rivian R2 interactive vehicle diagram">
+            <defs>
+              <radialGradient id="stageAuraGrad" cx="60%" cy="48%" r="46%">
+                <stop offset="0%" stop-color="var(--aura-color, #34d399)" stop-opacity="0.20"/>
+                <stop offset="65%" stop-color="var(--aura-color, #34d399)" stop-opacity="0.04"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="bodyPaint" x1="258" y1="54" x2="686" y2="218" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2d3848"/>
+                <stop offset="45%" stop-color="#1e2734"/>
+                <stop offset="100%" stop-color="#141b25"/>
+              </linearGradient>
+              <linearGradient id="hoodPaint" x1="268" y1="136" x2="386" y2="136" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#334052"/>
+                <stop offset="100%" stop-color="#222c3b"/>
+              </linearGradient>
+              <linearGradient id="glassRoof" x1="372" y1="78" x2="625" y2="194" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0b1119"/>
+                <stop offset="50%" stop-color="#121d2b"/>
+                <stop offset="100%" stop-color="#090e15"/>
+              </linearGradient>
+              <linearGradient id="conduitGlow" x1="156" y1="136" x2="628" y2="204" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--flow-start, #38bdf8)"/>
+                <stop offset="55%" stop-color="var(--flow-mid, #34d399)"/>
+                <stop offset="100%" stop-color="var(--flow-end, #f5b700)"/>
+              </linearGradient>
+              <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3.8" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Studio Telemetry Rings & Dynamic Aura -->
+            <ellipse cx="482" cy="134" rx="258" ry="120" fill="url(#stageAuraGrad)"/>
+            <ellipse cx="482" cy="134" rx="224" ry="98" stroke="rgba(255,255,255,0.04)" stroke-dasharray="4 7"/>
+            <ellipse cx="482" cy="134" rx="164" ry="68" stroke="rgba(255,255,255,0.03)"/>
+            <line x1="236" y1="134" x2="718" y2="134" stroke="rgba(255,255,255,0.025)" stroke-dasharray="2 6"/>
+
+            <!-- Home Grid / ComEd Wallbox Node (Left) -->
+            <g class="grid-node" id="svg-grid-node" transform="translate(28, 84)">
+              <rect x="0" y="0" width="132" height="100" rx="16" fill="#0d131c" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+              <rect x="12" y="13" width="108" height="20" rx="6" fill="rgba(255,255,255,0.03)"/>
+              <circle cx="23" cy="23" r="4.5" fill="var(--flow-mid, #34d399)" id="grid-node-led"/>
+              <text x="34" y="27" fill="#94a3b8" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" letter-spacing="1.05">COMED GRID</text>
+              <text x="14" y="61" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="22" font-weight="700" id="svg-comed-rate">--¢</text>
+              <text x="14" y="79" fill="#64748b" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" id="svg-comed-sub">supply / kWh</text>
+              <text x="14" y="92" fill="#475569" font-family="JetBrains Mono, monospace" font-size="9.2" id="svg-wallbox-status">UNPLUGGED</text>
+            </g>
+
+            <!-- Power Conduit Path from Wallbox to R2 Driver-Side Rear NACS Port (626, 202) -->
+            <path id="cable-base" d="M160 148 C 214 148, 224 256, 430 258 C 556 259, 616 248, 626 204" stroke="rgba(255,255,255,0.075)" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+            <path id="cable-flow" class="cable-flow-path" d="M160 148 C 214 148, 224 256, 430 258 C 556 259, 616 248, 626 204" stroke="url(#conduitGlow)" stroke-width="3.8" stroke-linecap="round" fill="none" filter="url(#softGlow)"/>
+            <circle class="energy-orb orb-1" r="4.2" fill="#ffffff" filter="url(#softGlow)">
+              <animateMotion dur="2.3s" repeatCount="indefinite" path="M160 148 C 214 148, 224 256, 430 258 C 556 259, 616 248, 626 204"/>
+            </circle>
+            <circle class="energy-orb orb-2" r="3.4" fill="var(--flow-mid, #34d399)" filter="url(#softGlow)">
+              <animateMotion dur="2.3s" begin="1.15s" repeatCount="indefinite" path="M160 148 C 214 148, 224 256, 430 258 C 556 259, 616 248, 626 204"/>
+            </circle>
+
+            <!-- Top-Down Rivian R2 CAD Blueprint (Facing Left: Nose x=268, Tail x=684; Top=Right/Passenger, Bottom=Left/Driver) -->
+            <g id="r2-car-group">
+              <!-- Ground Ambient Shadow -->
+              <rect x="266" y="62" width="422" height="144" rx="46" fill="rgba(0,0,0,0.56)" filter="url(#softGlow)"/>
+
+              <!-- 4 Tires with Interactive TPMS Readouts -->
+              <rect id="tire-fr" class="car-zone tire-rect" data-part="Front Right Tire" x="316" y="52" width="64" height="14" rx="5" fill="#090c11" stroke="#334155" stroke-width="1.2"/>
+              <rect id="tire-fl" class="car-zone tire-rect" data-part="Front Left Tire" x="316" y="202" width="64" height="14" rx="5" fill="#090c11" stroke="#334155" stroke-width="1.2"/>
+              <rect id="tire-rr" class="car-zone tire-rect" data-part="Rear Right Tire" x="568" y="52" width="64" height="14" rx="5" fill="#090c11" stroke="#334155" stroke-width="1.2"/>
+              <rect id="tire-rl" class="car-zone tire-rect" data-part="Rear Left Tire" x="568" y="202" width="64" height="14" rx="5" fill="#090c11" stroke="#334155" stroke-width="1.2"/>
+
+              <!-- TPMS Callout Pills -->
+              <g class="tpms-group" pointer-events="none">
+                <rect x="319" y="29" width="58" height="17" rx="5" fill="rgba(11,16,24,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9"/>
+                <text id="tval-fr" x="348" y="40.5" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">-- psi</text>
+
+                <rect x="571" y="29" width="58" height="17" rx="5" fill="rgba(11,16,24,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9"/>
+                <text id="tval-rr" x="600" y="40.5" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">-- psi</text>
+
+                <rect x="319" y="221" width="58" height="17" rx="5" fill="rgba(11,16,24,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9"/>
+                <text id="tval-fl" x="348" y="232.5" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">-- psi</text>
+
+                <rect x="571" y="221" width="58" height="17" rx="5" fill="rgba(11,16,24,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9"/>
+                <text id="tval-rl" x="600" y="232.5" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">-- psi</text>
+              </g>
+
+              <!-- Main Sculpted R2 Body Shell -->
+              <path d="M272 108 C272 78, 294 62, 332 62 L634 62 C668 62, 684 78, 684 106 L684 162 C684 190, 668 206, 634 206 L332 206 C294 206, 272 190, 272 160 Z"
+                    fill="url(#bodyPaint)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+
+              <!-- Subtle Wheel Arch Flares -->
+              <path d="M310 62 Q348 57 386 62" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" fill="none"/>
+              <path d="M562 62 Q600 57 638 62" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" fill="none"/>
+              <path d="M310 206 Q348 211 386 206" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" fill="none"/>
+              <path d="M562 206 Q600 211 638 206" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" fill="none"/>
+
+              <!-- Aero Side Mirrors -->
+              <path d="M388 62 L380 46 Q387 42 396 48 L402 62 Z" fill="#242e3e" stroke="rgba(255,255,255,0.22)"/>
+              <path d="M388 206 L380 222 Q387 226 396 220 L402 206 Z" fill="#242e3e" stroke="rgba(255,255,255,0.22)"/>
+
+              <!-- Frunk Interactive Zone -->
+              <path id="zone-frunk" class="car-zone" data-part="Frunk"
+                    d="M282 104 C282 85, 299 73, 325 73 L374 73 Q365 134 374 195 L325 195 C299 195, 282 183, 282 164 Z"
+                    fill="url(#hoodPaint)" fill-opacity="0.55" stroke="rgba(255,255,255,0.12)" stroke-width="1.1"/>
+              <!-- Sculpted Hood Creases -->
+              <line x1="292" y1="100" x2="364" y2="94" stroke="rgba(255,255,255,0.09)" stroke-width="1.2"/>
+              <line x1="292" y1="168" x2="364" y2="174" stroke="rgba(255,255,255,0.09)" stroke-width="1.2"/>
+
+              <!-- Windshield + Panoramic Glass Roof -->
+              <path d="M370 82 L412 76 L622 78 L648 88 L648 180 L622 190 L412 192 L370 186 Q356 134 370 82 Z"
+                    fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1.2"/>
+
+              <!-- Subtle Cabin Interior Silhouette Under Glass (Dash + 2-Row Seats) -->
+              <g opacity="0.34" pointer-events="none">
+                <!-- Steering wheel & display -->
+                <rect x="394" y="156" width="8" height="20" rx="3" stroke="#94a3b8" stroke-width="1.2"/>
+                <rect x="392" y="122" width="6" height="24" rx="2" fill="#38bdf8" fill-opacity="0.4"/>
+                <!-- Front bucket seats -->
+                <rect x="424" y="92" width="38" height="32" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <rect x="424" y="144" width="38" height="32" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <!-- Center console -->
+                <rect x="414" y="128" width="52" height="12" rx="4" fill="#0f172a" stroke="#334155" stroke-width="0.8"/>
+                <!-- Second-row 60/40 bench -->
+                <rect x="512" y="90" width="42" height="88" rx="9" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <line x1="512" y1="126" x2="554" y2="126" stroke="#334155" stroke-width="1"/>
+                <!-- Rear cargo floor ribs -->
+                <line x1="574" y1="102" x2="634" y2="102" stroke="#334155" stroke-width="1"/>
+                <line x1="574" y1="134" x2="634" y2="134" stroke="#334155" stroke-width="1"/>
+                <line x1="574" y1="166" x2="634" y2="166" stroke="#334155" stroke-width="1"/>
+              </g>
+
+              <!-- Roof Crossbars / Pillars -->
+              <line x1="412" y1="77" x2="412" y2="191" stroke="rgba(255,255,255,0.11)" stroke-width="1.6"/>
+              <line x1="498" y1="77" x2="498" y2="191" stroke="rgba(255,255,255,0.14)" stroke-width="2.2"/>
+              <line x1="566" y1="78" x2="566" y2="190" stroke="rgba(255,255,255,0.09)" stroke-width="1.6"/>
+
+              <!-- 4 Interactive Door & Window Zones -->
+              <!-- Front Right / Passenger Door (top-front) -->
+              <rect id="zone-door-fr" class="car-zone" data-part="Front Right Door" x="404" y="62" width="92" height="15" rx="4" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)"/>
+              <!-- Rear Right Door (top-rear) -->
+              <rect id="zone-door-rr" class="car-zone" data-part="Rear Right Door" x="500" y="62" width="92" height="15" rx="4" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)"/>
+              <!-- Front Left / Driver Door (bottom-front) -->
+              <rect id="zone-door-fl" class="car-zone" data-part="Front Left Door" x="404" y="191" width="92" height="15" rx="4" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)"/>
+              <!-- Rear Left Door (bottom-rear) -->
+              <rect id="zone-door-rl" class="car-zone" data-part="Rear Left Door" x="500" y="191" width="92" height="15" rx="4" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)"/>
+
+              <!-- Flush Door Handles -->
+              <rect x="466" y="64" width="14" height="2.5" rx="1.2" fill="rgba(255,255,255,0.3)" pointer-events="none"/>
+              <rect x="560" y="64" width="14" height="2.5" rx="1.2" fill="rgba(255,255,255,0.3)" pointer-events="none"/>
+              <rect x="466" y="201.5" width="14" height="2.5" rx="1.2" fill="rgba(255,255,255,0.3)" pointer-events="none"/>
+              <rect x="560" y="201.5" width="14" height="2.5" rx="1.2" fill="rgba(255,255,255,0.3)" pointer-events="none"/>
+
+              <!-- Rear Liftgate Interactive Zone -->
+              <path id="zone-liftgate" class="car-zone" data-part="Liftgate"
+                    d="M648 84 L675 93 L675 175 L648 184 Z"
+                    fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)"/>
+
+              <!-- Iconic Rivian Front Lightbar & Stadium Headlamps -->
+              <path id="r2-lightbar" class="r2-lightbar" d="M274 92 Q268 134 274 176" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round" filter="url(#softGlow)"/>
+              <rect x="275" y="104" width="9.5" height="19" rx="4.7" fill="#ffffff" filter="url(#softGlow)"/>
+              <rect x="275" y="145" width="9.5" height="19" rx="4.7" fill="#ffffff" filter="url(#softGlow)"/>
+
+              <!-- Rear Full-Width Tail Lightbar -->
+              <path id="r2-tailbar" d="M681 90 Q685 134 681 178" stroke="#fb7185" stroke-opacity="0.78" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- Driver-Side Rear NACS Charge Port Socket & Pulse Ring -->
+              <g id="charge-port-group" transform="translate(626, 202)">
+                <circle class="port-pulse" cx="0" cy="0" r="11" fill="none" stroke="var(--flow-mid, #34d399)" stroke-width="1.6"/>
+                <circle cx="0" cy="0" r="5.5" fill="#0d131c" stroke="var(--flow-mid, #34d399)" stroke-width="2.2"/>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Security / Closure Inspector & Privacy-Safe Location Bar -->
+          <div class="stage-status-bar">
+            <div class="closure-summary" id="closure-summary">
+              <span class="shield-dot ok" id="shield-dot"></span>
+              <span id="closure-text">All doors, frunk &amp; liftgate locked · Windows closed</span>
+            </div>
+            <button type="button" class="location-btn mono" id="veh-location" title="Click to toggle exact GNSS coordinates">
+              📍 Parked · GNSS Fix
+            </button>
+          </div>
+        </div>
+
+        <!-- Battery SOC Ring + 20-Cell Matrix + Live Charge Readouts -->
+        <div class="battery-console">
+          <div class="soc-dial-box">
+            <svg class="soc-ring-svg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="49" stroke="rgba(255,255,255,0.08)" stroke-width="9" fill="none"/>
+              <circle id="soc-ring-arc" cx="60" cy="60" r="49" stroke="var(--accent-emerald)" stroke-width="9"
+                      stroke-linecap="round" fill="none"
+                      stroke-dasharray="307.88" stroke-dashoffset="307.88"
+                      transform="rotate(-90 60 60)"/>
+              <circle id="soc-limit-dot" cx="60" cy="11" r="4.2" fill="var(--accent-gold)" stroke="#080c11" stroke-width="1.5" transform="rotate(0 60 60)"/>
+            </svg>
+            <div class="soc-dial-center">
+              <div class="soc-pct-line"><span class="mono" id="soc-pct">--</span><small>%</small></div>
+              <div class="soc-range mono" id="soc-range">--- mi</div>
+            </div>
+          </div>
+
+          <div class="pack-matrix-box">
+            <div class="pack-matrix-header">
+              <span class="pack-title" id="pack-title-label">HIGH-VOLTAGE PACK</span>
+              <div class="pack-limit-group mono">
+                <span class="pack-delta-tag" id="veh-sched-tag" hidden>Sched --</span>
+                <span class="pack-delta-tag" id="soc-delta-tag" hidden>--</span>
+                <span class="pack-limit-label">Limit <strong id="soc-limit-pct">--%</strong></span>
+              </div>
+            </div>
+            <div class="battery-cells" id="battery-cells" aria-label="20-segment battery pack visualization"></div>
+            <div class="live-charge-metrics">
+              <div class="charge-stat">
+                <span class="cs-label">Port Status</span>
+                <span class="cs-val mono" id="live-charger-state">--</span>
+              </div>
+              <div class="charge-stat">
+                <span class="cs-label">Charge Power</span>
+                <span class="cs-val mono" id="live-power-kw">0.0 kW</span>
+              </div>
+              <div class="charge-stat">
+                <span class="cs-label">Time to Limit</span>
+                <span class="cs-val mono" id="live-eta">--</span>
+              </div>
+              <div class="charge-stat">
+                <span class="cs-label">Active Session</span>
+                <span class="cs-val mono accent-emerald-text" id="live-comed-cost">$0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HERO RIGHT: ComEd Hourly Pricing Live Gauge & Smart Charge Planner -->
+      <section class="card comed-hero-card">
+        <div class="card-header">
+          <div>
+            <span class="eyebrow">COMED HOURLY PRICING · CHICAGO</span>
+            <h2>Live Grid Rate</h2>
+          </div>
+          <div class="pill-tabs" role="tablist" aria-label="Rate basis">
+            <button class="pill-tab active" id="mode-supply" data-mode="supply" type="button">Supply</button>
+            <button class="pill-tab" id="mode-allin" data-mode="allin" type="button">All-In</button>
+          </div>
+        </div>
+
+        <!-- Precision Semi-Circular Rate Gauge -->
+        <div class="rate-gauge-wrap">
+          <svg class="rate-gauge-svg" viewBox="0 0 300 142" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="comedArcGrad" x1="42" y1="128" x2="258" y2="128" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="24%" stop-color="#34d399"/>
+                <stop offset="58%" stop-color="#f5b700"/>
+                <stop offset="100%" stop-color="#fb7185"/>
+              </linearGradient>
+            </defs>
+            <!-- Background track (r=102, center=150,128) -->
+            <path d="M 48 128 A 102 102 0 0 1 252 128" stroke="rgba(255,255,255,0.08)" stroke-width="13" stroke-linecap="round"/>
+            <!-- Colored range track -->
+            <path d="M 48 128 A 102 102 0 0 1 252 128" stroke="url(#comedArcGrad)" stroke-width="13" stroke-linecap="round" stroke-opacity="0.9"/>
+            <!-- Outer scale labels with generous clearance -->
+            <text x="18" y="132" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">-5¢</text>
+            <text x="54" y="42" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">0¢</text>
+            <text x="150" y="12" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5">7.5¢</text>
+            <text x="232" y="42" fill="#f5b700" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">14¢</text>
+            <text x="260" y="132" fill="#fb7185" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">20¢+</text>
+            <!-- Animated Needle Indicator Ring -->
+            <g id="rate-gauge-needle" transform="rotate(-90 150 128)">
+              <circle cx="150" cy="26" r="8" fill="#0b1017" stroke="#ffffff" stroke-width="3"/>
+            </g>
+          </svg>
+
+          <div class="rate-hero-readout">
+            <div class="rate-big-number">
+              <span class="mono" id="comed-hero-rate">--</span>
+              <span class="rate-unit">¢/kWh</span>
+            </div>
+            <div class="rate-badges-row">
+              <span class="rate-tier-badge" id="rate-tier-badge">CHECKING GRID</span>
+              <span class="rate-delta-pill mono" id="rate-delta-pill" hidden>--</span>
+            </div>
+            <p class="rate-subline" id="comed-latest-5m">Latest 5-min tick: --</p>
+          </div>
+        </div>
+
+        <!-- Personalized R2 Charge Cost Planner -->
+        <div class="charge-planner">
+          <div class="planner-top">
+            <span class="planner-title" id="qcc-title">Charge Estimate</span>
+            <div class="planner-pills" role="group" aria-label="Charge target preset">
+              <button type="button" class="plan-pill active" data-plan="limit" id="plan-btn-limit">To Limit</button>
+              <button type="button" class="plan-pill" data-plan="soc80">→ 80%</button>
+              <button type="button" class="plan-pill" data-plan="kwh25">+25 kWh</button>
+              <button type="button" class="plan-pill" data-plan="kwh50">+50 kWh</button>
+            </div>
+          </div>
+          <div class="planner-compare">
+            <div class="plan-col">
+              <span class="plan-col-lbl">Plug In Right Now</span>
+              <span class="plan-col-val mono" id="qcc-cost-25kwh">$--</span>
+            </div>
+            <div class="plan-divider" aria-hidden="true"></div>
+            <div class="plan-col right">
+              <span class="plan-col-lbl" id="qcc-best-lbl">At 24h Best Hour</span>
+              <span class="plan-col-val mono accent-cyan-text" id="qcc-cost-best">$--</span>
+            </div>
+          </div>
+          <div class="planner-foot">
+            <span id="qcc-adder-note">Pure ComEd hourly supply rate</span>
+            <button type="button" class="inline-link-btn" id="btn-inline-adder" hidden>Set delivery adder →</button>
+          </div>
+        </div>
+
+        <!-- 24h Market KPIs -->
+        <div class="market-kpi-grid">
+          <div class="mkpi">
+            <span class="mkpi-label">24h Average</span>
+            <span class="mkpi-val mono" id="stat-24h-avg">--¢</span>
+            <span class="mkpi-sub mono" id="stat-5m-range">5m range: --</span>
+          </div>
+          <div class="mkpi">
+            <span class="mkpi-label">Cheapest Hour</span>
+            <span class="mkpi-val mono accent-cyan-text" id="stat-cheapest">--</span>
+            <span class="mkpi-sub mono" id="stat-cheapest-time">--</span>
+          </div>
+          <div class="mkpi">
+            <span class="mkpi-label">Priciest Hour</span>
+            <span class="mkpi-val mono accent-coral-text" id="stat-priciest">--</span>
+            <span class="mkpi-sub mono" id="stat-priciest-time">--</span>
+          </div>
+          <div class="mkpi">
+            <span class="mkpi-label">Sub-Zero (&lt;0¢)</span>
+            <span class="mkpi-val mono accent-cyan-text" id="stat-negative">0</span>
+            <span class="mkpi-sub">5-min intervals (24h)</span>
+          </div>
+        </div>
+
+        <!-- Smart Charge Advisor -->
+        <div class="advisor-box" id="advisor-box">
+          <div class="advisor-icon" id="advisor-icon">✦</div>
+          <div class="advisor-text" id="advisor-text">Analyzing ComEd 24-hour curve…</div>
+        </div>
+      </section>
+
+      <!-- ROW 2 FULL WIDTH: Interactive 24h Hourly & 5-Min Live Chart Studio -->
+      <section class="card comed-chart-card">
+        <div class="card-header chart-header-wrap">
+          <div>
+            <span class="eyebrow">REAL-TIME PJM / COMED MARKET FEED</span>
+            <h2 id="chart-title">24-Hour ComEd Hourly Price Curve</h2>
+          </div>
+
+          <div class="chart-controls">
+            <div class="chart-legend">
+              <span class="leg-item"><i class="swatch cyan"></i>Negative (&lt;0¢)</span>
+              <span class="leg-item"><i class="swatch emerald"></i>Low (0–3¢)</span>
+              <span class="leg-item"><i class="swatch gold"></i>Moderate (3–8¢)</span>
+              <span class="leg-item"><i class="swatch coral"></i>High (&gt;8¢)</span>
+              <span class="leg-item"><i class="swatch dashed-da"></i>Day-Ahead</span>
+            </div>
+            <div class="pill-tabs" role="tablist">
+              <button class="pill-tab active" id="tab-chart-24h" type="button">24h Hourly</button>
+              <button class="pill-tab" id="tab-chart-da" type="button">Day-Ahead</button>
+              <button class="pill-tab" id="tab-chart-5m" type="button">5-Min (3h)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-stage" id="comed-chart-stage">
+          <canvas id="comed-canvas"></canvas>
+          <div class="chart-tooltip" id="comed-tooltip" hidden></div>
+        </div>
+      </section>
+
+      <!-- ROW 3 LEFT: Charging History, Monthly Ledger & Hour-by-Hour ComEd Receipt Explorer -->
+      <section class="card sessions-card">
+        <div class="card-header sessions-header-wrap">
+          <div>
+            <div class="eyebrow-row">
+              <span class="eyebrow">LOCAL + RIVIAN CLOUD MERGER</span>
+              <span class="mono muted-tag" id="sessions-sync-badge">Syncing…</span>
+            </div>
+            <h2>Charging Sessions &amp; Monthly Ledger</h2>
+          </div>
+          <div class="sessions-toolbar">
+            <div class="pill-tabs compact-tabs" role="tablist" aria-label="View mode">
+              <button class="pill-tab active" id="view-tab-sessions" type="button">Sessions</button>
+              <button class="pill-tab" id="view-tab-monthly" type="button">By Month</button>
+            </div>
+            <div class="pill-tabs compact-tabs" id="session-filter-tabs" role="tablist" aria-label="Filter charging sessions">
+              <button class="pill-tab active" data-sfilter="charged" type="button" id="sfilter-charged">Charged</button>
+              <button class="pill-tab" data-sfilter="home" type="button" id="sfilter-home">Home</button>
+              <button class="pill-tab" data-sfilter="all" type="button" id="sfilter-all">All</button>
+            </div>
+            <a href="/charging/export.csv" download="route-garage-charging.csv" class="ghost-btn small-btn csv-link" id="btn-export-csv" title="Download all sessions &amp; ComEd costs as CSV">
+              ↓ CSV
+            </a>
+          </div>
+        </div>
+
+        <!-- Totals Strip -->
+        <div class="session-totals-strip">
+          <div class="st-item">
+            <span class="st-label">Total Energy</span>
+            <span class="st-val mono" id="sum-total-kwh">0.0 kWh</span>
+            <span class="st-sub mono" id="sum-session-count">0 sessions</span>
+          </div>
+          <div class="st-item">
+            <span class="st-label" id="sum-cost-label">ComEd Supply Total</span>
+            <span class="st-val mono accent-emerald-text" id="sum-comed-usd">$0.00</span>
+            <span class="st-sub mono" id="sum-priced-note">--</span>
+          </div>
+          <div class="st-item">
+            <span class="st-label">Effective Rate</span>
+            <span class="st-val mono" id="sum-avg-rate">--¢/kWh</span>
+            <span class="st-sub" id="sum-rate-basis-sub">Weighted ComEd avg</span>
+          </div>
+          <div class="st-item highlight-savings">
+            <span class="st-label">Est. Hourly Savings</span>
+            <span class="st-val mono accent-cyan-text" id="sum-est-savings">$0.00</span>
+            <span class="st-sub" id="sum-savings-sub">vs ~8.5¢ flat supply</span>
+          </div>
+        </div>
+
+        <!-- Sessions List (Expandable Hour-by-Hour Breakdown) -->
+        <div class="sessions-list" id="sessions-list"></div>
+
+        <!-- Monthly Billing Ledger & EV vs. Gas Savings View -->
+        <div class="monthly-ledger-wrap" id="monthly-ledger-view" hidden></div>
+      </section>
+
+      <!-- ROW 3 RIGHT: Energy & Rate Mix Donut + Alerts & Watchdog -->
+      <div class="side-column">
+        <section class="card breakdown-card">
+          <div class="card-header compact">
+            <div>
+              <span class="eyebrow">CHARGING ANALYTICS</span>
+              <h3 id="breakdown-heading">kWh by ComEd Rate Tier</h3>
+            </div>
+            <div class="pill-tabs compact-tabs" role="tablist" aria-label="Breakdown mode">
+              <button class="pill-tab active" id="bd-mode-rates" data-bdmode="rates" type="button">Rate Mix</button>
+              <button class="pill-tab" id="bd-mode-subsystems" data-bdmode="subsystems" type="button">Subsystems</button>
+            </div>
+          </div>
+
+          <div class="breakdown-scope-bar">
+            <span class="scope-caption">Scope: <strong id="breakdown-scope-label">All Sessions</strong></span>
+            <button type="button" class="inline-link-btn" id="btn-toggle-bd-scope" hidden>Switch to All</button>
+          </div>
+
+          <div class="donut-layout" id="donut-layout">
+            <div class="donut-wrap">
+              <svg class="donut-svg" id="breakdown-donut" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="50" stroke="rgba(255,255,255,0.06)" stroke-width="16" fill="none"/>
+                <g id="donut-segments" transform="rotate(-90 70 70)"></g>
+              </svg>
+              <div class="donut-center">
+                <span class="mono donut-total" id="donut-total-kwh">0.0</span>
+                <small>kWh</small>
+              </div>
+            </div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+
+          <p class="breakdown-footnote" id="breakdown-footnote" hidden></p>
+        </section>
+
+        <section class="card alerts-card">
+          <div class="card-header compact">
+            <div>
+              <span class="eyebrow">WATCHDOG &amp; NOTIFICATIONS</span>
+              <h3>Vehicle &amp; Price Alerts</h3>
+            </div>
+            <button class="ghost-btn small-btn" id="btn-test-toast" type="button">
+              Test Alert
+            </button>
+          </div>
+
+          <div class="guard-grid" id="guard-grid">
+            <div class="guard-pill"><span class="g-dot ok" id="g-locks"></span><span id="g-locks-text">Locks Watch</span></div>
+            <div class="guard-pill"><span class="g-dot ok" id="g-openings"></span><span id="g-openings-text">Closures Watch</span></div>
+            <div class="guard-pill"><span class="g-dot ok" id="g-battery"></span><span id="g-battery-text">Low SOC (&lt;20%)</span></div>
+            <div class="guard-pill"><span class="g-dot" id="g-email"></span><span id="g-email-text">macOS Alerts</span></div>
+          </div>
+
+          <div class="alerts-feed-list" id="alerts-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Slide-Over ComEd Rate, Alert Rules & Account Settings Drawer -->
+  <div class="drawer-backdrop" id="settings-backdrop" hidden>
+    <aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-header">
+        <div>
+          <span class="eyebrow">STUDIO CONFIGURATION</span>
+          <h2 id="drawer-title">Pricing, Alerts &amp; Account</h2>
+        </div>
+        <button class="ghost-btn icon-only" id="btn-close-settings" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="drawer-tabs-row">
+        <div class="pill-tabs" style="width:100%" role="tablist">
+          <button type="button" class="pill-tab active" id="dtab-pricing" style="flex:1">Pricing &amp; Account</button>
+          <button type="button" class="pill-tab" id="dtab-watchdog" style="flex:1">Watchdog &amp; Push</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: ComEd Pricing & Rivian Account -->
+      <form id="comed-config-form" class="drawer-body">
+        <div class="account-status-card" id="settings-account-box">
+          <div class="acc-row">
+            <div>
+              <span class="eyebrow">RIVIAN ACCOUNT</span>
+              <div class="acc-title" id="settings-acc-title">Checking status…</div>
+              <div class="acc-sub mono" id="settings-acc-sub">--</div>
+            </div>
+            <button type="button" class="ghost-btn small-btn danger-hover" id="btn-logout-rivian" hidden>Disconnect</button>
+            <button type="button" class="primary-btn small-btn" id="btn-settings-login" hidden>Sign In</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="inp-adder">ComEd Delivery + Taxes Adder (¢/kWh)</label>
+          <p class="field-hint">
+            ComEd's API reports hourly energy supply. Add your per-kWh delivery &amp; tax adder to view full bill totals in <strong>All-In</strong> mode.
+          </p>
+          <input type="number" step="0.01" id="inp-adder" class="text-input mono" placeholder="0.00" />
+          <div class="preset-chips">
+            <button type="button" class="preset-chip" data-adder="0">0.0¢ Supply Only</button>
+            <button type="button" class="preset-chip" data-adder="6.5">6.5¢ Typical Delivery</button>
+            <button type="button" class="preset-chip" data-adder="7.8">7.8¢ Delivery + Taxes</button>
+          </div>
+        </div>
+
+        <div class="field-group row-between">
+          <div>
+            <label for="inp-home-only">Home / AC Sessions Only</label>
+            <p class="field-hint">Keep Rivian's billed cost on public DC fast chargers.</p>
+          </div>
+          <input type="checkbox" id="inp-home-only" class="toggle-checkbox" checked />
+        </div>
+
+        <div class="field-group">
+          <label for="inp-alert-below">Cheap / Negative Price Alert (≤ ¢/kWh)</label>
+          <p class="field-hint">Notify when ComEd supply drops at or below this rate (e.g. <code>0.0</code> for negative/free power).</p>
+          <input type="number" step="0.1" id="inp-alert-below" class="text-input mono" placeholder="Disabled (e.g. 0.0)" />
+        </div>
+
+        <div class="field-group">
+          <label for="inp-alert-spike">Price Spike While Charging Alert (≥ ¢/kWh)</label>
+          <p class="field-hint">Warn if your R2 is actively charging when ComEd spikes above this rate (e.g. <code>12.0</code>).</p>
+          <input type="number" step="0.1" id="inp-alert-spike" class="text-input mono" placeholder="Disabled (e.g. 12.0)" />
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="ghost-btn" id="btn-cancel-settings">Cancel</button>
+          <button type="submit" class="primary-btn" id="btn-save-settings">Save Pricing Rules</button>
+        </div>
+      </form>
+
+      <!-- TAB 2: Watchdog Rules, Bedtime Plug Reminder, iPhone Push & Email -->
+      <form id="alerts-config-form" class="drawer-body" hidden>
+        <div class="settings-grid-3">
+          <div class="field-group">
+            <label for="inp-low-soc">Low SOC (%)</label>
+            <input type="number" min="5" max="85" id="inp-low-soc" class="text-input mono" value="20" />
+          </div>
+          <div class="field-group">
+            <label for="inp-unlock-min">Unlocked (min)</label>
+            <input type="number" min="1" max="180" id="inp-unlock-min" class="text-input mono" value="10" />
+          </div>
+          <div class="field-group">
+            <label for="inp-open-min">Open (min)</label>
+            <input type="number" min="1" max="180" id="inp-open-min" class="text-input mono" value="10" />
+          </div>
+        </div>
+
+        <div class="account-status-card">
+          <div class="field-group row-between">
+            <div>
+              <label for="inp-plug-remind">Bedtime "Forgot to Plug In" Reminder</label>
+              <p class="field-hint" style="margin-bottom:0">Alert once in the evening if your R2 is parked unplugged below target SOC.</p>
+            </div>
+            <input type="checkbox" id="inp-plug-remind" class="toggle-checkbox" />
+          </div>
+          <div class="settings-grid-2" style="margin-top:10px">
+            <div class="field-group">
+              <label for="inp-plug-hour">Evening Hour (0–23)</label>
+              <input type="number" min="0" max="23" id="inp-plug-hour" class="text-input mono" value="21" />
+            </div>
+            <div class="field-group">
+              <label for="inp-plug-soc">If SOC Below (%)</label>
+              <input type="number" min="10" max="95" id="inp-plug-soc" class="text-input mono" value="50" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="inp-ntfy-topic">iPhone / Watch Push via ntfy.sh (Optional)</label>
+          <p class="field-hint">
+            Install the free <strong>ntfy</strong> app on iOS/Android, subscribe to a secret topic name, and enter it here (or paste a full webhook URL).
+          </p>
+          <input type="text" id="inp-ntfy-topic" class="text-input mono" placeholder="e.g. route-garage-r2-9841" />
+        </div>
+
+        <div class="account-status-card">
+          <div class="acc-row">
+            <div>
+              <span class="eyebrow">EMAIL ALERTS (SMTP)</span>
+              <div class="acc-title" id="email-status-label">Not configured</div>
+            </div>
+            <button type="button" class="ghost-btn small-btn" id="btn-toggle-email-form">Configure</button>
+            <button type="button" class="ghost-btn small-btn danger-hover" id="btn-clear-email" hidden>Remove</button>
+          </div>
+          <div id="email-setup-fields" style="margin-top:12px" hidden>
+            <div class="field-group" style="margin-bottom:10px">
+              <label for="inp-em-from">Sender Gmail / SMTP Address</label>
+              <input type="email" id="inp-em-from" class="text-input" placeholder="you@gmail.com" />
+            </div>
+            <div class="field-group" style="margin-bottom:10px">
+              <label for="inp-em-to">Alert Recipient Email</label>
+              <input type="email" id="inp-em-to" class="text-input" placeholder="you@gmail.com" />
+            </div>
+            <div class="field-group" style="margin-bottom:10px">
+              <label for="inp-em-pass">App Password (stored locally, never shown)</label>
+              <input type="password" id="inp-em-pass" class="text-input mono" placeholder="16-char Gmail App Password" />
+            </div>
+            <button type="button" class="primary-btn small-btn" id="btn-save-email" style="width:100%;justify-content:center">Save Email Credentials</button>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="ghost-btn" id="btn-cancel-alerts">Cancel</button>
+          <button type="submit" class="primary-btn" id="btn-save-alerts">Save Watchdog &amp; Push</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Rivian Sign-In Modal -->
+  <div class="drawer-backdrop" id="login-backdrop" hidden>
+    <aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="login-drawer-title">
+      <div class="drawer-header">
+        <div>
+          <span class="eyebrow">ONE-TIME LOCAL AUTH</span>
+          <h2 id="login-drawer-title">Connect Your Rivian Account</h2>
+        </div>
+        <button class="ghost-btn icon-only" id="btn-close-login" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="auth-steps-bar" aria-hidden="true">
+          <span class="auth-step active" id="astep-1">1. Credentials</span>
+          <span class="auth-step" id="astep-2">2. 2FA Code</span>
+          <span class="auth-step" id="astep-3">3. Vehicle</span>
+        </div>
+
+        <p class="field-hint" style="margin-top:0">
+          Your password goes directly from <code>127.0.0.1</code> to Rivian once and is <strong>never stored</strong>. Encrypted session tokens stay locally in <code>~/.local/share/route-garage/session.bin</code>.
+        </p>
+
+        <div class="login-error-box" id="login-error" hidden></div>
+
+        <!-- Step 1: Email & Password -->
+        <form id="login-step-creds">
+          <div class="field-group" style="margin-bottom:14px">
+            <label for="inp-riv-email">Rivian Email</label>
+            <input type="email" id="inp-riv-email" class="text-input" required autocomplete="username" placeholder="you@example.com" />
+          </div>
+          <div class="field-group" style="margin-bottom:18px">
+            <label for="inp-riv-pass">Rivian Password</label>
+            <input type="password" id="inp-riv-pass" class="text-input" required autocomplete="current-password" placeholder="Hidden, never stored" />
+          </div>
+          <button type="submit" class="primary-btn" id="btn-submit-creds" style="width:100%;justify-content:center">
+            Continue
+          </button>
+        </form>
+
+        <!-- Step 2: 2FA / OTP Code -->
+        <form id="login-step-otp" hidden>
+          <div class="otp-callout">
+            <strong>Check your Authenticator App first:</strong> If Google Authenticator, Apple Passwords, or 1Password is enabled on your Rivian account, enter its 6-digit code below (Rivian won't send an SMS or email). Otherwise check your text/email.
+          </div>
+          <div class="field-group" style="margin:14px 0 18px">
+            <label for="inp-riv-otp">6-Digit Verification Code</label>
+            <input type="text" id="inp-riv-otp" class="text-input mono otp-input" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required placeholder="000000" />
+          </div>
+          <div class="otp-actions">
+            <button type="button" class="ghost-btn" id="btn-otp-back">← Back</button>
+            <button type="submit" class="primary-btn" id="btn-submit-otp" style="flex:1;justify-content:center">
+              Verify &amp; Connect R2
+            </button>
+          </div>
+        </form>
+
+        <!-- Step 3: Pick Vehicle (if >1 on account) -->
+        <div id="login-step-vehicles" hidden>
+          <p class="field-hint">Select which vehicle Route Garage should track:</p>
+          <div id="vehicle-choices-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Subtle Toast Feedback Banner -->
+  <div class="ui-toast" id="ui-toast" hidden></div>
+
+  <script src="/static/dashboard.js?v=9"></script>
+</body>
+</html>
